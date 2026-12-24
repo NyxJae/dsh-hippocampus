@@ -2,6 +2,11 @@
   "name": "@local/dsh-hippocampus",
   "version": "0.9.2",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NyxJae/dsh-hippocampus.git"
+  },
   "type": "module",
   "engines": {
     "dsh": "^0.3.0-rc.4"

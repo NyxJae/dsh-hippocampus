@@ -13,6 +13,8 @@
 
 ## 快速开始
 
+从 [GitHub](https://github.com/NyxJae/dsh-hippocampus) 下载并解压源码，或使用 `git clone https://github.com/NyxJae/dsh-hippocampus.git`。仓库已包含运行所需文件，无需构建。请勿在同一配置档同时启用源码版和 npm 版。
+
 1. 在 DSH 插件管理中选择本地目录安装，指向包含 package.json 的 dsh-hippocampus 根目录。重启对应宿主。
 2. 在左侧栏点击「海马体」进入记忆库，切换到「设置」，先核对实际数据库路径。留空使用 DSH 主目录下的 hippocampus.db，可指定已有父目录内的本机绝对路径。切换不会迁移数据。
 3. 分别选择召回、抽取和整理模型与思考等级，点击保存。首次使用三者均未配置，时间列表为空。按需添加每日时间或手动整理。
@@ -67,6 +69,8 @@
 在插件根目录运行 `npm test` 和 `npm run evaluate`。查看 [基准和换模方法](eval/README.md)、[维护与打包](docs/release.md) 和 [需求与验收](docs/requirements.html)。
 
 ## 模型与依赖
+
+插件源码采用 [MIT 许可](LICENSE)。下列第三方组件保留各自许可。
 
 - [Dynasty AI Tiny Embed 27M](https://huggingface.co/dynasty-ai/tiny-embed-27m) 的四位转换版，约 18.74 MB。[Apache 2.0](models/tiny27/LICENSE.txt) · [修改说明](models/tiny27/NOTICE.txt)。
 - ONNX Runtime Node 1.31.1，见 [MIT](runtime/onnx-LICENSE) 与 [第三方声明](runtime/onnx-ThirdPartyNotices.txt)。

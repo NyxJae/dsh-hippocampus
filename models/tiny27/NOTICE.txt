@@ -1,0 +1,4 @@
+Derived from Dynasty AI tiny-embed-27m
+https://huggingface.co/dynasty-ai/tiny-embed-27m/tree/6eaaa7eac273a248748fef7276553cc09cc25b6e
+Source license Apache-2.0. Tokenizer supplied unchanged.
+Modified for local evaluation. Reimplemented the forward pass as a single-sequence ONNX graph, quantized weights, and included mean pooling and L2 normalization. No padding, 512 tokens maximum including special tokens.

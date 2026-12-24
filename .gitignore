@@ -1,0 +1,15 @@
+node_modules/
+*.db
+*.db-*
+*.sqlite*
+*.backups/
+*.tgz
+*.zip
+*.log
+.env*
+__pycache__/
+eval/*.onnx
+eval/*.bin
+eval/*.npy
+eval/export_deps/
+dist/

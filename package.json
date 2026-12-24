@@ -1,0 +1,53 @@
+{
+  "name": "@local/dsh-hippocampus",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "exports": {
+    ".": "./index.mjs",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-connection"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "evaluate": "node eval/run.mjs",
+    "pack:public": "node scripts/pack.mjs"
+  },
+  "description": "海马体 · Windows x64 上的 DSH 长期记忆，内置离线中文语义检索与 SQLite 全文检索",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "*.mjs",
+    "!*.test.mjs",
+    "!*.bench.mjs",
+    "client.js",
+    "icon.svg",
+    "cordis.patch.yml",
+    "skills",
+    "models",
+    "runtime",
+    "docs/requirements.html"
+  ]
+}

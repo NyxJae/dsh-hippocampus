@@ -1,0 +1,302 @@
+# FP32 + dynamic INT8
+Successfully installed onnx-1.17.0
+fp32 110439382
+int8 27868105
+w8 27856782
+empty 0.03 18.41 9.69
+imports 366.97 47.93 30.42
+warm 1026.67 169.98 147.69
+fp32 cos mean min maxerr 1.0 0.9999999 1.5846454e-06
+raw top1/3 hard1/3 auc 45 48 16 18 0.833 miss [19 20 62 64]
+instruction top1/3 hard1/3 auc 37 47 11 17 0.801 miss [19 20 58 62 64]
+average top1/3 hard1/3 auc 44 47 15 17 0.821 miss [19 20 58 62 64]
+10k 5083.15 215.42 232.28
+dual False [13.6532   18.306475]
+dual True [40.2162   53.706195]
+empty 0.02 18.62 9.9
+imports 413.48 47.92 30.4
+warm 1051.19 92.52 69.72
+int8 cos mean min maxerr 0.9171942 0.79220676 0.15554476
+raw top1/3 hard1/3 auc 40 49 13 18 0.792 miss [19 58 64]
+instruction top1/3 hard1/3 auc 36 47 10 18 0.795 miss [19 20 32 58 64]
+average top1/3 hard1/3 auc 42 48 14 18 0.788 miss [19 20 58 64]
+10k 2888.75 139.29 155.97
+dual False [ 6.9823   10.605605]
+dual True [20.08815  26.580235]
+
+# W8
+empty 0.05 18.62 9.92
+imports 347.39 47.95 30.43
+warm 963.05 259.04 332.39
+w8 cos mean min maxerr 0.9980764 0.9933359 0.012359042
+raw top1/3 hard1/3 auc 44 48 14 18 0.83 miss [19 20 62 64]
+instruction top1/3 hard1/3 auc 37 47 11 17 0.797 miss [19 20 58 62 64]
+average top1/3 hard1/3 auc 44 47 15 17 0.817 miss [19 20 58 62 64]
+10k 24244.89 530.32 651.82
+dual False [121.68975  133.641665]
+dual True [273.82135  307.628185]
+
+# W4
+q432 21461116
+q464 20412540
+q4ff 22285168
+empty 0.02 18.48 9.77
+imports 418.96 47.85 30.33
+warm 1018.19 88.25 65.53
+q432 cos mean min maxerr 0.9770069 0.94172406 0.05856278
+raw top1/3 hard1/3 auc 45 49 15 19 0.804 miss [19 20 64]
+instruction top1/3 hard1/3 auc 41 47 15 18 0.772 miss [ 9 19 20 58 64]
+average top1/3 hard1/3 auc 44 49 15 19 0.777 miss [19 20 64]
+10k 7167.13 131.76 148.73
+dual False [24.6257  31.23121]
+dual True [61.272   75.93139]
+empty 0.02 18.4 9.68
+imports 375.42 47.95 30.43
+warm 865.11 87.02 64.64
+q464 cos mean min maxerr 0.9729265 0.93072164 0.05400817
+raw top1/3 hard1/3 auc 44 49 15 19 0.808 miss [19 20 64]
+instruction top1/3 hard1/3 auc 39 48 13 18 0.772 miss [19 20 58 64]
+average top1/3 hard1/3 auc 43 48 14 18 0.788 miss [19 20 58 64]
+10k 8328.26 130.54 147.05
+dual False [32.0156  36.97392]
+dual True [77.3662     89.54864999]
+empty 0.02 18.4 9.69
+imports 344.18 47.94 30.42
+warm 894.35 89.39 66.68
+q4ff cos mean min maxerr 0.9792902 0.94739264 0.050810304
+raw top1/3 hard1/3 auc 44 48 15 18 0.824 miss [19 20 62 64]
+instruction top1/3 hard1/3 auc 36 47 10 17 0.799 miss [19 20 58 62 64]
+average top1/3 hard1/3 auc 41 47 14 17 0.801 miss [19 20 58 62 64]
+10k 6939.24 133.91 150.56
+dual False [26.73465    31.98223999]
+dual True [63.18175 76.80608]
+
+# Layer combinations
+m0 27856801
+m1 26257855
+m2 26257858
+m3 24658916
+m4 26257858
+m5 24658916
+m6 24658919
+m7 23059992
+m8 26257859
+m9 24658919
+m10 24658922
+m11 23059992
+m12 24658922
+m13 23059992
+m14 23059995
+m15 21461116
+att4 26252411
+ff4 23065426
+vo4 27054604
+gate4 26251481
+att8 27861920
+ff8 27862986
+
+m0 cos mean min maxerr 0.9980764 0.9933359 0.012359042
+raw top1/3 hard1/3 auc 44 48 14 18 0.83 miss [19 20 62 64]
+speed [138.3801  165.05717]
+m1 cos mean min maxerr 0.994957 0.98487574 0.024712618
+raw top1/3 hard1/3 auc 44 49 15 19 0.826 miss [19 20 64]
+speed [107.63005 128.83092]
+m2 cos mean min maxerr 0.99352354 0.9857279 0.0247529
+raw top1/3 hard1/3 auc 45 48 15 18 0.81 miss [19 20 62 64]
+speed [100.51335  109.797625]
+m3 cos mean min maxerr 0.99022126 0.9786829 0.03370355
+raw top1/3 hard1/3 auc 44 48 15 18 0.808 miss [19 20 62 64]
+speed [ 91.12345 114.00827]
+m4 cos mean min maxerr 0.99598753 0.9895537 0.019765206
+raw top1/3 hard1/3 auc 45 48 15 18 0.826 miss [19 20 62 64]
+speed [108.16245 131.99752]
+m5 cos mean min maxerr 0.99273854 0.9777931 0.029127741
+raw top1/3 hard1/3 auc 45 49 16 19 0.826 miss [19 20 64]
+speed [ 87.16135  116.646685]
+m6 cos mean min maxerr 0.99110186 0.98149467 0.028506253
+raw top1/3 hard1/3 auc 44 48 14 18 0.804 miss [19 20 62 64]
+speed [78.19065 88.63994]
+m7 cos mean min maxerr 0.9876282 0.96935207 0.03750867
+raw top1/3 hard1/3 auc 45 48 16 18 0.804 miss [19 20 62 64]
+speed [57.86     73.185205]
+m8 cos mean min maxerr 0.9863354 0.95948005 0.04674571
+raw top1/3 hard1/3 auc 45 48 15 18 0.826 miss [19 20 62 64]
+speed [105.9062   121.839515]
+m9 cos mean min maxerr 0.9835387 0.9540566 0.051756598
+raw top1/3 hard1/3 auc 43 49 14 19 0.815 miss [19 20 64]
+speed [ 87.6599   106.330125]
+m10 cos mean min maxerr 0.9819324 0.9475803 0.05055786
+raw top1/3 hard1/3 auc 45 48 15 18 0.817 miss [19 20 62 64]
+speed [ 86.9186   104.129195]
+m11 cos mean min maxerr 0.9788395 0.94108325 0.059696067
+raw top1/3 hard1/3 auc 45 48 16 18 0.806 miss [19 20 62 64]
+speed [56.3736   66.986185]
+m12 cos mean min maxerr 0.98482424 0.9533862 0.0545784
+raw top1/3 hard1/3 auc 45 48 15 18 0.819 miss [19 20 62 64]
+speed [78.39205  92.895145]
+m13 cos mean min maxerr 0.9818748 0.95097256 0.05076173
+raw top1/3 hard1/3 auc 45 49 15 19 0.812 miss [19 20 64]
+speed [55.4812   67.194065]
+m14 cos mean min maxerr 0.98029006 0.9481692 0.0529819
+raw top1/3 hard1/3 auc 46 48 16 18 0.812 miss [19 20 62 64]
+speed [58.78855 68.42209]
+m15 cos mean min maxerr 0.9770069 0.94172406 0.05856278
+raw top1/3 hard1/3 auc 45 49 15 19 0.804 miss [19 20 64]
+speed [31.3763  44.03751]
+att4 cos mean min maxerr 0.9926978 0.9775517 0.03005309
+raw top1/3 hard1/3 auc 45 48 15 18 0.821 miss [19 20 62 64]
+speed [105.59255  122.015495]
+ff4 cos mean min maxerr 0.9829563 0.9552122 0.046150267
+raw top1/3 hard1/3 auc 44 48 14 18 0.808 miss [19 20 62 64]
+speed [55.48335  68.695865]
+vo4 cos mean min maxerr 0.99350965 0.9858019 0.027447265
+raw top1/3 hard1/3 auc 46 48 16 18 0.824 miss [19 20 62 64]
+speed [126.1182  156.21797]
+gate4 cos mean min maxerr 0.9963774 0.9894036 0.020630457
+raw top1/3 hard1/3 auc 45 48 15 18 0.821 miss [19 20 62 64]
+speed [111.12705  130.393445]
+att8 cos mean min maxerr 0.92024326 0.791454 0.12841377
+raw top1/3 hard1/3 auc 42 48 15 18 0.781 miss [19 31 62 64]
+speed [42.3053  48.47057]
+ff8 cos mean min maxerr 0.9972772 0.99170214 0.014222465
+raw top1/3 hard1/3 auc 44 48 14 18 0.826 miss [19 20 62 64]
+speed [ 96.9233  108.42443]
+
+
+# Word quantization
+
+# Scale fit
+c32b16 18741455
+c32b32 16644283
+c64b32 16306188
+c64b64 15257612
+c32b64 15595707
+c64b128 14733392
+
+c32b16 cos mean min maxerr 0.98003995 0.95259255 0.052005883
+raw top1/3 hard1/3 auc 44 49 15 18 0.821 miss [19 62 64]
+speed [30.2844   43.637905]
+c32b32 cos mean min maxerr 0.97630465 0.9416157 0.05958911
+raw top1/3 hard1/3 auc 43 48 14 18 0.808 miss [19 20 62 64]
+speed [33.30645 50.24263]
+c64b32 cos mean min maxerr 0.9757302 0.92077446 0.057408355
+raw top1/3 hard1/3 auc 44 47 14 17 0.808 miss [19 20 55 62 64]
+speed [31.3191   43.441045]
+c64b64 cos mean min maxerr 0.97177947 0.8817243 0.06320968
+raw top1/3 hard1/3 auc 45 48 15 18 0.819 miss [19 20 62 64]
+speed [41.2859  51.42586]
+c32b64 cos mean min maxerr 0.9723489 0.9236238 0.06534432
+raw top1/3 hard1/3 auc 44 48 15 18 0.83 miss [19 20 62 64]
+speed [43.09065  53.059195]
+c64b128 cos mean min maxerr 0.95255435 0.8809155 0.10615944
+raw top1/3 hard1/3 auc 43 47 14 17 0.853 miss [19 20 58 62 64]
+speed [43.7228   54.717605]
+
+
+# Cache and held-out
+empty 0.01 18.31 9.47
+imports 387.61 47.74 30.23
+warm 1136.47 169.84 147.6
+fp32 46 full 29 30 top3 changed 0 prefix 30 union 30
+fp32 46 half 29 30 top3 changed 0 prefix 30 union 30
+fp32 46 byte 29 30 top3 changed 1 prefix 30 union 30
+fp32 20 full 16 18 top3 changed 0 prefix 17 union 17
+fp32 20 half 16 18 top3 changed 0 prefix 17 union 17
+fp32 20 byte 15 18 top3 changed 3 prefix 17 union 17
+fp32 30 full 16 19 top3 changed 0 prefix 18 union 19
+fp32 30 half 16 19 top3 changed 0 prefix 18 union 19
+fp32 30 byte 16 19 top3 changed 0 prefix 18 union 19
+empty 0.02 18.53 9.71
+imports 383.06 47.86 30.34
+warm 957.88 82.15 59.79
+c64b64 46 full 30 30 top3 changed 0 prefix 30 union 30
+c64b64 46 half 30 30 top3 changed 0 prefix 30 union 30
+c64b64 46 byte 30 30 top3 changed 0 prefix 30 union 30
+c64b64 20 full 15 18 top3 changed 0 prefix 17 union 17
+c64b64 20 half 15 18 top3 changed 1 prefix 17 union 17
+c64b64 20 byte 15 18 top3 changed 1 prefix 17 union 17
+c64b64 30 full 17 19 top3 changed 0 prefix 19 union 19
+c64b64 30 half 17 19 top3 changed 0 prefix 19 union 19
+c64b64 30 byte 17 19 top3 changed 1 prefix 19 union 19
+empty 0.01 18.48 9.64
+imports 390.6 47.75 30.23
+warm 918.59 83.18 60.9
+v64 46 full 29 30 top3 changed 0 prefix 29 union 30
+v64 46 half 29 30 top3 changed 0 prefix 29 union 30
+v64 46 byte 29 30 top3 changed 1 prefix 29 union 30
+v64 20 full 16 18 top3 changed 0 prefix 17 union 18
+v64 20 half 16 18 top3 changed 0 prefix 17 union 18
+v64 20 byte 16 18 top3 changed 0 prefix 17 union 18
+v64 30 full 16 19 top3 changed 0 prefix 19 union 19
+v64 30 half 16 19 top3 changed 0 prefix 19 union 19
+v64 30 byte 17 19 top3 changed 1 prefix 19 union 19
+empty 0.01 18.59 9.77
+imports 367.13 47.88 30.37
+warm 917.33 88.16 65.48
+q432 46 full 30 30 top3 changed 0 prefix 29 union 30
+q432 46 half 30 30 top3 changed 0 prefix 29 union 30
+q432 46 byte 30 30 top3 changed 1 prefix 29 union 30
+q432 20 full 15 19 top3 changed 0 prefix 18 union 18
+q432 20 half 15 19 top3 changed 0 prefix 18 union 18
+q432 20 byte 15 19 top3 changed 0 prefix 18 union 18
+q432 30 full 17 19 top3 changed 0 prefix 18 union 19
+q432 30 half 17 19 top3 changed 0 prefix 18 union 19
+q432 30 byte 17 19 top3 changed 0 prefix 18 union 19
+empty 0.01 18.42 9.7
+imports 394.57 47.93 30.38
+warm 1088.24 85.59 63.3
+c32b16 46 full 29 31 top3 changed 0 prefix 30 union 30
+c32b16 46 half 29 31 top3 changed 0 prefix 30 union 30
+c32b16 46 byte 29 31 top3 changed 0 prefix 30 union 30
+c32b16 20 full 15 18 top3 changed 0 prefix 17 union 17
+c32b16 20 half 15 18 top3 changed 0 prefix 17 union 17
+c32b16 20 byte 15 18 top3 changed 1 prefix 17 union 17
+c32b16 30 full 18 19 top3 changed 0 prefix 19 union 19
+c32b16 30 half 18 19 top3 changed 0 prefix 19 union 19
+c32b16 30 byte 18 19 top3 changed 0 prefix 18 union 19
+empty 0.02 18.34 9.5
+imports 390.08 47.98 30.46
+warm 980.22 130.52 131.02
+m14 46 full 30 30 top3 changed 0 prefix 30 union 30
+m14 46 half 30 30 top3 changed 0 prefix 30 union 30
+m14 46 byte 30 30 top3 changed 1 prefix 30 union 30
+m14 20 full 16 18 top3 changed 0 prefix 17 union 18
+m14 20 half 16 18 top3 changed 0 prefix 17 union 18
+m14 20 byte 16 18 top3 changed 0 prefix 17 union 18
+m14 30 full 17 19 top3 changed 0 prefix 19 union 19
+m14 30 half 17 19 top3 changed 0 prefix 19 union 19
+m14 30 byte 17 19 top3 changed 0 prefix 19 union 19
+
+# Compact
+empty 0.01 18.64 9.9
+imports 399.03 47.88 30.35
+warm 948.09 80.17 57.24
+c64b64 cos mean min maxerr 0.97177947 0.8817243 0.06320968
+raw top1/3 hard1/3 auc 45 48 15 18 0.819 miss [19 20 62 64]
+instruction top1/3 hard1/3 auc 38 47 12 17 0.775 miss [19 20 58 62 64]
+average top1/3 hard1/3 auc 45 47 16 17 0.795 miss [19 20 58 62 64]
+10k 8375.21 125.98 143.0
+dual False [33.0749  40.79627]
+dual True [77.86265 87.83217]
+
+# Selected
+empty 0.01 18.42 9.69
+imports 340.14 47.96 30.45
+warm 846.94 85.81 63.07
+c32b16 cos mean min maxerr 0.98003995 0.95259255 0.052005883
+raw top1/3 hard1/3 auc 44 49 15 18 0.821 miss [19 62 64]
+instruction top1/3 hard1/3 auc 39 47 13 17 0.795 miss [19 20 58 62 64]
+average top1/3 hard1/3 auc 43 48 14 18 0.799 miss [19 20 62 64]
+10k 7013.18 129.55 146.51
+dual False [25.5791   35.729155]
+dual True [68.2506  83.57791]
+
+# Tail stress c32b16 / c64b64
+empty 0.01 18.4 9.6
+imports 447.7 47.66 30.18
+cut 3 14
+split 11 16
+empty 0.01 18.39 9.6
+imports 332.45 47.75 30.29
+cut 2 12
+split 11 16

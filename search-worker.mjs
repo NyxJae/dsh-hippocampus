@@ -5,7 +5,7 @@ const store = new Store(workerData, { reader: true })
 parentPort.on('message', async ({ id, type, args }) => {
   try {
     if (type === 'vectors') {
-      parentPort.postMessage({ id, rows:store.vectorHits(args[0]) })
+      parentPort.postMessage({ id, rows:store.vectorHits(...args) })
       return
     }
     if (type === 'count') {
@@ -17,7 +17,7 @@ parentPort.on('message', async ({ id, type, args }) => {
         }
       }
     }
-    const rows = type === 'keyword' ? store.keyword(args[0]) : type === 'list' ? store.list() : []
+    const rows = type === 'keyword' ? store.keyword(...args) : type === 'list' ? store.recallCandidates(args[0]) : []
     parentPort.postMessage({ id, rows })
   } catch (e) { parentPort.postMessage({ id, error: e.message }) }
 })

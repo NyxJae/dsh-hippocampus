@@ -105,6 +105,13 @@ export class Store {
     }
   }
 
+  recallCandidates(sessionId = null) {
+    return this.#db.prepare(`SELECT snapshot FROM memories m
+      WHERE json_extract(snapshot,'$.status') <> 'archived'
+        AND NOT EXISTS (SELECT 1 FROM json_each(m.snapshot,'$.sources') WHERE value=?)
+      ORDER BY rowid DESC`).all(sessionId).map(unpack)
+  }
+
   list() {
     return this.#db.prepare('SELECT snapshot FROM memories ORDER BY rowid DESC').all().map(unpack)
   }
@@ -125,23 +132,24 @@ export class Store {
       WHERE json_extract(snapshot,'$.status')='pinned'`)
   }
 
-  keyword(query) {
+  keyword(query, sessionId = null) {
     const match = keywordQuery(query)
     if (!match) return []
-    return this.#visible(`SELECT m.rowid,m.snapshot,f.score FROM (
-        SELECT rowid,bm25(memory_fts,6,4,1) AS score FROM memory_fts
-        WHERE memory_fts MATCH ? ORDER BY score,rowid DESC LIMIT 3
-      ) f CROSS JOIN memories m ON m.rowid=f.rowid
-      WHERE json_extract(m.snapshot,'$.status')='active'`, match)
+    return this.#visible(`SELECT m.rowid,m.snapshot,bm25(memory_fts,6,4,1) AS score
+      FROM memory_fts CROSS JOIN memories m ON m.rowid=memory_fts.rowid
+      WHERE memory_fts MATCH ? AND json_extract(m.snapshot,'$.status')='active'
+        AND NOT EXISTS (SELECT 1 FROM json_each(m.snapshot,'$.sources') WHERE value=?)
+      ORDER BY score,m.rowid DESC LIMIT 3`, match, sessionId)
   }
 
-  vectorHits(picks) {
+  vectorHits(picks, sessionId = null) {
     if (!picks.length) return []
     return this.#visible(`SELECT m.rowid,m.snapshot,p.key AS score FROM json_each(?) p
       JOIN memories m ON m.id=json_extract(p.value,'$.id')
       LEFT JOIN tiny_cache c ON c.id=m.id AND c.model=json_extract(p.value,'$.model')
       WHERE (c.id IS NOT NULL OR json_extract(p.value,'$.model') IS NULL)
-        AND json_extract(m.snapshot,'$.status')='active' AND json_extract(m.snapshot,'$.revision')=json_extract(p.value,'$.revision')`, JSON.stringify(picks))
+        AND json_extract(m.snapshot,'$.status')='active' AND json_extract(m.snapshot,'$.revision')=json_extract(p.value,'$.revision')
+        AND NOT EXISTS (SELECT 1 FROM json_each(m.snapshot,'$.sources') WHERE value=?)`, JSON.stringify(picks), sessionId)
   }
 
   listWithStats() {

@@ -27,12 +27,12 @@ export function vectorSearch(path, signal, log, ready) {
     } else if (m.id) finish(m.id,m.picks)
   })
   signal.addEventListener('abort',()=>{stop();void worker.terminate()},{once:true})
-  return query=>{
+  return (query, sessionId)=>{
     if (!available || signal.aborted || pending.size>=8) return Promise.resolve([])
     const id=++seq
     return new Promise(resolve=>{
       pending.set(id,{resolve,timer:setTimeout(()=>finish(id),2000)})
-      worker.postMessage({id,query})
+      worker.postMessage({id,query,sessionId})
     })
   }
 }

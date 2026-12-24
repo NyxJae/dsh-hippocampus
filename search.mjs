@@ -34,12 +34,12 @@ export function searchService(path, signal, log, ready) {
   const quick = channel(path, signal), background = channel(path, signal)
   const vectors = vectorSearch(path,signal,log,ready)
   return {
-    async keyword(query) {
-      const [words,picks]=await Promise.all([quick('keyword',query),vectors(query)])
+    async keyword(query, sessionId) {
+      const [words,picks]=await Promise.all([quick('keyword',query,sessionId),vectors(query,sessionId)])
       if (signal.aborted || (!picks.length && !words.length)) return []
       // Refresh both lanes in one read snapshot after inference.
       const refs=words.map(({id,revision})=>({id,revision}))
-      const rows=await quick('vectors',[...refs,...picks])
+      const rows=await quick('vectors',[...refs,...picks],sessionId)
       const latest=new Map(rows.map(r=>[r.id,r]))
       const fresh=words.map(r=>latest.get(r.id)).filter(r=>r && refs.some(w=>w.id===r.id && w.revision===r.revision))
       return picks.length ? fuse(fresh,picks,rows,query) : fresh
@@ -48,13 +48,13 @@ export function searchService(path, signal, log, ready) {
       if (rows.length) background('count', rows.map(({ id, revision }) => ({ id, revision })), auto)
         .catch(e => { if (!signal.aborted) log('统计失败 ' + e.message) })
     },
-    async semantic(llm, route, query, history) {
-      const [rows, recent] = await Promise.all([background('list'), history()])
+    async semantic(llm, route, query, history, sessionId) {
+      const [rows, recent] = await Promise.all([background('list',sessionId), history()])
       signal.throwIfAborted()
       if (!rows.some(r => r.status === 'active')) return []
       const ids = await single(llm, route, 'recall', rows, { recent, query }, signal)
       const versions = new Map(rows.map(r => [r.id, r.revision]))
-      const latest = new Map(visibleLinks(await background('list')).map(r => [r.id, r]))
+      const latest = new Map(visibleLinks(await background('list',sessionId)).map(r => [r.id, r]))
       return ids.map(id => latest.get(id)).filter(r => r?.status === 'active' && r.revision === versions.get(r.id))
     },
   }

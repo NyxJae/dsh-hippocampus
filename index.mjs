@@ -215,9 +215,9 @@ export async function apply(ctx) {
     injected.set(session, sent)
     const service = searches, route = settings.recall
     return search({ query, auto, sync, signal: life.signal, sent, log,
-      keyword: service.keyword, count: service.count,
+      keyword: text => service.keyword(text, session.id), count: service.count,
       semantic: route.model ? () => service.semantic(ctx.llm, route, query, async () =>
-        dialogue(await session.readEvents(0)).slice(-6)) : null,
+        dialogue(await session.readEvents(0)).slice(-6), session.id) : null,
       deliver: text => deliver(agent, text, !auto),
     })
   }
@@ -236,7 +236,7 @@ export async function apply(ctx) {
     defineTool({
       name: 'memory_search',
       description:
-        '用自然语言或关键词查记忆。默认先返回本地关键词与语义混合候选，可能误匹配或遗漏，语义结果按同一查询 ID 稍后异步补充，无需轮询。未命中不能断言没有相关记忆。下一步依赖精确历史时传 sync=true，跳过本地混合检索，只等待语义模型直接返回。',
+        '用自然语言或关键词查记忆。所有模式均排除来源含当前会话的记忆，本会话事实请核对对话原文。默认先返回本地关键词与语义混合候选，可能误匹配或遗漏，语义结果按同一查询 ID 稍后异步补充，无需轮询。未命中不能断言没有相关记忆。下一步依赖精确历史时传 sync=true，跳过本地混合检索，只等待语义模型直接返回。',
       parameters: { query: required, sync: { type: 'boolean' } },
       output,
       execute({ query, sync = false }, { agent }) {

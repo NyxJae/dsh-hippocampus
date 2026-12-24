@@ -24,7 +24,7 @@ async function refresh() {
     for (const {id,snapshot,vector} of current) {
       const row = JSON.parse(snapshot)
       if (!vector || (vector.length !== 1024 && vector.length !== 0)) pending.push({row,snapshot})
-      else if (vector.length) vectors.set(id,{ revision:row.revision, v:unpack(vector) })
+      else if (vector.length) vectors.set(id,{ revision:row.revision, sources:row.sources, v:unpack(vector) })
     }
     let encoded = 0
     for (const {row,snapshot} of pending) {
@@ -32,7 +32,7 @@ async function refresh() {
       const v = await engine.encode([row.title,row.tags.join(' '),row.content].join('\n'))
       const data = v ? pack(v) : Buffer.alloc(0)
       if (save.run(model,data,row.id,snapshot).changes && v) {
-        vectors.set(row.id,{revision:row.revision,v:unpack(data)})
+        vectors.set(row.id,{revision:row.revision,sources:row.sources,v:unpack(data)})
         encoded++
       }
     }
@@ -42,11 +42,12 @@ async function refresh() {
     parentPort.postMessage({warning:error.message})
   } finally { indexing=false }
 }
-parentPort.on('message',async ({id,query})=>{
+parentPort.on('message',async ({id,query,sessionId})=>{
   querying++
   try {
     const v=await engine.encode(query), picks=[]
     if (v) for (const [id,entry] of vectors) {
+      if (sessionId && entry.sources?.includes(sessionId)) continue
       const score=similarity(entry.v,v)
       if (score>=0.35) picks.push({id,model,revision:entry.revision,score})
     }

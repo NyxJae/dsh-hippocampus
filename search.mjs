@@ -71,16 +71,43 @@ export function searchService(path, signal, log, ready) {
       if (rows.length) background('count', rows.map(({ id, revision }) => ({ id, revision })), auto)
         .catch(e => { if (!signal.aborted) log('统计失败 ' + e.message) })
     },
-    async semantic(llm, route, query, history, sessionId, { workspace } = {}) {
+    async semantic(llm, route, query, history, sessionId, { workspace, signal: request = signal, onUsage } = {}) {
       const [rows, recent] = await Promise.all([background('list',sessionId), history()])
       signal.throwIfAborted()
       if (!rows.some(r => r.status === 'active')) return []
-      const ids = await single(llm, route, 'recall', rows, { recent, query, workspace }, signal)
+      const ids = await single(llm, route, 'recall', rows, { recent, query, workspace }, request, onUsage)
       const versions = new Map(rows.map(r => [r.id, r.revision]))
       const latest = new Map(visibleLinks(await background('list',sessionId)).map(r => [r.id, r]))
       return ids.map(id => latest.get(id)).filter(r => r?.status === 'active' && r.revision === versions.get(r.id))
     },
   }
+}
+
+function localHits(rows) {
+  let remaining = 6000
+  return rows.slice(0, 3).filter(row => {
+    const size = JSON.stringify(row).length
+    if (size > remaining) return false
+    remaining -= size
+    return true
+  })
+}
+
+export async function experiment(service, llm, route, data, signal) {
+  const { lane, query, workspace = '' } = data
+  if (typeof query !== 'string' || !query.trim() || typeof workspace !== 'string') throw Error('请输入实验问题')
+  const start = performance.now()
+  let rows, usage
+  if (lane === 'local') {
+    rows = localHits(await service.keyword(query.trim(), null))
+  } else if (lane === 'semantic') {
+    if (!route.model) return { unavailable: true }
+    rows = await service.semantic(llm, route, query.trim(), async () => [], null, {
+      workspace: workspace.trim() || undefined, signal, onUsage: value => { usage = value },
+    })
+  } else throw Error('未知召回方式')
+  signal.throwIfAborted()
+  return { rows, usage, ms: Math.round(performance.now() - start) }
 }
 
 const key = r => r.id + ':' + r.revision
@@ -112,13 +139,7 @@ export async function search({ query, auto = false, sync = false, keyword, seman
   let fast = [], failed = false
   try { fast = await keyword(query) } catch (e) { failed = true; log('关键词召回失败 ' + e.message) }
   if (signal.aborted) return null
-  let remaining = 6000
-  const hits = take(fast.slice(0, 3).filter(row => {
-    const size = JSON.stringify(row).length
-    if (size > remaining) return false
-    remaining -= size
-    return true
-  }))
+  const hits = take(localHits(fast))
   // Publish semantic additions only after the caller receives the local result.
   if (result) setImmediate(() => void finish().then(text => { if (text && !signal.aborted) deliver(text) }).catch(e => log(e.message)))
   if (auto && !hits.length) return null

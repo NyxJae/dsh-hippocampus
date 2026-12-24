@@ -77,7 +77,7 @@ function hasOutput(chunk) {
   return block.type === 'tool-call' || !!block.text?.trim()
 }
 
-export async function generate(llm, route, system, messages, signal, tools) {
+export async function generate(llm, route, system, messages, signal, tools, onUsage) {
   const { provider, model, effort } = route
   if (!provider || !model) throw Error('请在海马体设置中选择模型')
   const timeout = new AbortController()
@@ -105,6 +105,7 @@ export async function generate(llm, route, system, messages, signal, tools) {
     for await (const chunk of stream) {
       request.throwIfAborted()
       if (hasOutput(chunk)) resetIdle()
+      if (chunk.type === 'usage') onUsage?.(chunk.usage)
       if (chunk.type === 'block-end') blocks.push(chunk.block)
       if (chunk.type === 'finish') {
         if (['error', 'aborted', 'max-tokens'].includes(chunk.reason.kind ?? chunk.reason))
@@ -131,7 +132,7 @@ export function systemFor(kind, route) {
     formats[kind],
   ].join('\n')
 }
-export async function single(llm, route, kind, rows, input, signal) {
+export async function single(llm, route, kind, rows, input, signal, onUsage) {
   const candidates = visibleLinks(rows)
     .filter((r) => r.status !== 'archived')
     .map(({ id, title, content, tags, status, createdAt, updatedAt, relations, workspaces }) => ({
@@ -146,6 +147,6 @@ export async function single(llm, route, kind, rows, input, signal) {
       workspaces,
     }))
   const text = JSON.stringify({ memories: candidates, ...input, now: new Date().toISOString() })
-  const blocks = await generate(llm, route, systemFor(kind, route), [user(text)], signal)
+  const blocks = await generate(llm, route, systemFor(kind, route), [user(text)], signal, undefined, onUsage)
   return parseReply(body(blocks), kind)
 }

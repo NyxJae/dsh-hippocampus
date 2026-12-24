@@ -7,6 +7,29 @@ window.__ModuleLoader__.load({
     const messages = {
       title: ['海马体', 'Hippocampus'],
       library: ['记忆库', 'Memories'],
+      lab: ['召回实验', 'Recall lab'],
+      noCredentials: ['召回模型缺少凭据，请检查 DSH 模型设置', 'Check the recall model credentials in DSH settings'],
+      failedLab: ['召回失败，查看详情', 'Recall failed. Show details'],
+      probe: ["开始实验","Run test"],
+      question: ["实验问题","Test query"],
+      example: ["例如：发版前要检查什么？","What should I check before release?"],
+      contextPath: ["当前工作区（可选）","Current workspace (optional)"],
+      independent: ["不带会话历史，不注入对话，不计召回次数。语义实验会将问题、路径和有效记忆发送给已保存的模型。","No chat history, injection or recall counts. Semantic testing sends the question, paths and live memories to the saved model."],
+      local: ["本地快查","Local search"],
+      semantic: ["语义召回","Semantic recall"],
+      both: ["共同命中","Both"],
+      onlyLocal: ["仅本地","Local only"],
+      onlySemantic: ["语义补漏","Semantic only"],
+      missingRoute: ["请在设置中选择并保存召回模型","Select and save a recall model in Settings"],
+      zeroHits: ["没有命中","No matches"],
+      stopLab: ["停止实验","Stop test"],
+      pendingLab: ["查找中…","Searching…"],
+      beforeLab: ["输入问题后开始实验","Enter a question to start"],
+      inTokens: ["未缓存输入","Uncached input"],
+      outTokens: ["输出","Output"],
+      readTokens: ["缓存读取","Cache read"],
+      writeTokens: ["缓存写入","Cache write"],
+      noUsage: ["未返回用量","Usage unavailable"],
       previousPage: ['上一页', 'Previous'],
       nextPage: ['下一页', 'Next'],
       prevEntry: ['← 上一条', '← Previous'],
@@ -180,6 +203,13 @@ window.__ModuleLoader__.load({
 .hippo .chip {background:var(--dsw-alias-bg-module-platform);padding:2px 8px;border-radius:6px;font-size:12px}
 .hippo .check {display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer}
 .hippo .scroll {max-height:260px;overflow:auto}
+.hippo .labGrid {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.hippo .labGrid .heading {border-inline-start:3px solid #25998e;padding-inline-start:9px}
+.hippo .labGrid .semantic .heading {border-color:#8275d6}
+.hippo .labHit {display:grid;gap:6px;border-top:1px solid var(--edge);padding-top:12px}
+.hippo .chip.common {background:#27ab8826}
+.hippo .chip.unique {background:#9385e72b}
+.hippo .local .chip.unique {background:#df9d3529}
 .hippo summary {cursor:pointer;font-weight:500;padding-block:6px}
 .hippo :focus-visible {outline:2px solid currentColor;outline-offset:2px}
 .hippo fieldset {border:0;margin:0;padding:0;min-width:0}
@@ -313,6 +343,7 @@ window.__ModuleLoader__.load({
           t('body'),
           input(t('body'), draft.content, (content) => patch({ content }), { rows: 6 }),
         ),
+        field(t('workspaces'), input(t('workspaces'), paths, setPaths, { rows: 2, placeholder: t('pathsHint') })),
         line(
           t('tags'),
           draft.tags.map((value) =>
@@ -332,7 +363,6 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
-        field(t('workspaces'), input(t('workspaces'), paths, setPaths, { rows: 2, placeholder: t('pathsHint') })),
         line(
           box(
             'grow',
@@ -891,11 +921,79 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function RecallLab({ t, call, data }) {
+      const [query, setQuery] = useState('')
+      const [workspace, setWorkspace] = useState('')
+      const [results, setResults] = useState(null)
+      const current = useRef(null)
+      useEffect(() => () => current.current?.abort(), [])
+      function clear() {
+        current.current?.abort()
+        setResults(null)
+      }
+      function run() {
+        clear()
+        const controller = new AbortController()
+        current.current = controller
+        setResults({})
+        for (const lane of ['local', 'semantic']) {
+          call('experiment', { lane, query, workspace, path: data.path }, controller.signal)
+            .catch(error => ({ error: error.message || String(error) }))
+            .then(value => {
+              if (!controller.signal.aborted) setResults(prev => ({ ...prev, [lane]: value }))
+            })
+        }
+      }
+      const pending = results && (!results.local || !results.semantic)
+      const local = results?.local?.rows, semantic = results?.semantic?.rows
+      const matches = row => semantic.some(other => row.id === other.id && row.revision === other.revision)
+      const common = local && semantic ? local.filter(matches).length : null
+      function column(lane) {
+        const quick = lane === 'local'
+        const part = results?.[lane]
+        const { rows, ms, usage } = part ?? {}
+        const tokens = [['inTokens', usage?.inputTokens], ['readTokens', usage?.cacheReadTokens], ['writeTokens', usage?.cacheWriteTokens], ['outTokens', usage?.outputTokens]]
+          .filter(([, v]) => v != null).map(([label, v]) => t(label) + ' ' + v.toLocaleString())
+        return box('pane stack ' + lane,
+          line(box('heading grow', t(lane)), rows && box('chip', `${ms.toLocaleString()} ms`)),
+          box('meta', quick ? 'BM25 + Tiny Embed' : data.settings.recall.model || t('missingRoute')),
+          !part && box('meta', t(results ? 'pendingLab' : 'beforeLab')),
+          part?.error && h('details', { className: 'warning' },
+            h('summary', null, t(/no credential/i.test(part.error) ? 'noCredentials' : 'failedLab')),
+            box('body meta', part.error)),
+          !quick && rows && box('meta', tokens.length ? 'Token · ' + tokens.join(' · ') : t('noUsage')),
+          rows?.length === 0 && box('meta', t('zeroHits')),
+          rows?.map((row, i) => {
+            const shared = common != null && (quick ? matches(row) : local.some(r => r.id === row.id && r.revision === row.revision))
+            return h('div', { key: row.id, className: 'labHit' },
+              line(h('strong', { className: 'grow' }, `${i + 1}. ${row.title}`),
+                common != null && box(shared ? 'chip common' : 'chip unique', t(shared ? 'both' : quick ? 'onlyLocal' : 'onlySemantic'))),
+              box('body', row.content),
+              row.workspaces?.length > 0 && box('body meta', t('workspaces') + ' · ' + row.workspaces.join(' · ')),
+              box('body meta', `${row.id} · v${row.revision}`),
+            )
+          }),
+        )
+      }
+      return box('stack',
+        field(t('question'), input(t('question'), query, v => { clear(); setQuery(v) }, { placeholder: t('example'), onKeyDown: e => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && query.trim() && !pending) run()
+        } })),
+        field(t('contextPath'), input(t('contextPath'), workspace, v => { clear(); setWorkspace(v) })),
+        line(box('meta grow', t('independent')), pending ? button(t('stopLab'), clear) : button(t('probe'), run, !query.trim(), true)),
+        h('div', { role: 'status' }, common != null && line(
+          box('chip', `${t('both')} ${common}`), box('chip', `${t('onlyLocal')} ${local.length - common}`),
+          box('chip', `${t('onlySemantic')} ${semantic.length - common}`),
+        )),
+        box('labGrid', column('local'), column('semantic')),
+      )
+    }
+
     function Section({ call, t }) {
       const [data, publish] = useState(null)
       const [models, setModels] = useState([])
       const [draft, setDraft] = useState(null)
-      const [settings, showSettings] = useState(false)
+      const [tab, setTab] = useState('library')
       const [editing, setEditing] = useState(false)
       const [busy, setBusy] = useState(false)
       const [error, fail] = useState('')
@@ -987,7 +1085,7 @@ window.__ModuleLoader__.load({
           notify(t(method === 'run' ? 'started' : 'done'))
         })
       const switchTo = (next) => {
-        showSettings(next)
+        setTab(next)
         notify('')
         setSaveResult(null)
         fail('')
@@ -998,8 +1096,9 @@ window.__ModuleLoader__.load({
         h('style', null, css),
         line(
           box('heading grow', t('title')),
-          button(t('library'), () => switchTo(false), busy, !settings),
-          button(t('settings') + (draft ? ' •' : ''), () => switchTo(true), busy || editing, settings),
+          button(t('library'), () => switchTo('library'), busy, tab === 'library'),
+          button(t('lab'), () => switchTo('lab'), busy || editing, tab === 'lab'),
+          button(t('settings') + (draft ? ' •' : ''), () => switchTo('settings'), busy || editing, tab === 'settings'),
           button(t('refresh'), () => perform(refresh), busy || editing),
         ),
         error && h('div', { role: 'alert', className: 'warning' }, error),
@@ -1013,7 +1112,9 @@ window.__ModuleLoader__.load({
           h(
             'fieldset',
             { disabled: busy },
-            settings
+            tab === 'lab'
+              ? h(RecallLab, { key: JSON.stringify([data.path, data.settings.recall]), t, call, data })
+              : tab === 'settings'
               ? h(Preferences, {
                   t,
                   data,

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 import { Store } from './store.mjs'
 import { single, body } from './model.mjs'
-import { search, searchService } from './search.mjs'
+import { experiment, search, searchService } from './search.mjs'
 import { due, organize } from './organize.mjs'
 import { dailyBackup } from './backup.mjs'
 import { installGate } from './gate.mjs'
@@ -123,6 +123,10 @@ export async function apply(ctx) {
       switch (endpoint) {
         case 'get':
           value = { settings, path, rows: store.listWithStats(), logs, running }
+          break
+        case 'experiment':
+          if (data.path !== path) throw Error('记忆库已切换，请刷新')
+          value = await experiment(searches, ctx.llm, settings.recall, data, AbortSignal.any([life.signal, signal].filter(Boolean)))
           break
         case 'models':
           value = await catalog(ctx.llm)

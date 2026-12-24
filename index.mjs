@@ -215,7 +215,7 @@ export async function apply(ctx) {
     injected.set(session, sent)
     const service = searches, route = settings.recall
     return search({ query, auto, sync, signal: life.signal, sent, log,
-      keyword: text => service.keyword(text, session.id), count: service.count,
+      keyword: text => service.keyword(text, session.id, auto ? service.cache.get(session.id) : undefined), count: service.count,
       semantic: route.model ? () => service.semantic(ctx.llm, route, query, async () =>
         dialogue(await session.readEvents(0)).slice(-6), session.id) : null,
       deliver: text => deliver(agent, text, !auto),
@@ -268,22 +268,32 @@ export async function apply(ctx) {
       },
     }),
   )
-  const active = new WeakSet()
+  const active = new WeakMap()
   ctx.on('session/event', (session, e) => {
     if (!primary(session)) return
     if (e.type === 'compaction/summary') {
       injected.delete(session)
       return
     }
-    if (e.type !== 'user/message' && e.type !== 'turn/end') return
-    if (human(e)) active.add(session)
-    if (
-      e.type !== 'turn/end' ||
-      !active.delete(session) ||
-      e.data.reason.kind !== 'completed' ||
-      !settings.extract.model
-    )
+    if (human(e)) {
+      active.set(session,{ user: body(e.data.content), assistant: '' })
       return
+    }
+    const pair = active.get(session)
+    if (!pair) return
+    if (e.type === 'assistant/message') {
+      pair.assistant = dialogue([e])[0]?.text ?? ''
+      return
+    }
+    if (e.type !== 'turn/end') return
+    active.delete(session)
+    searches.cache.clear(session.id)
+    if (e.data.reason.kind !== 'completed') return
+    if (pair.user && pair.assistant) {
+      void searches.cache.replace(session.id, searches.prepare(pair.user, pair.assistant))
+        .catch(err => log('上下文预计算失败 ' + err.message))
+    }
+    if (!settings.extract.model) return
     const { signal } = life,
       route = settings.extract
     const next = (queues.get(session.id) ?? Promise.resolve())

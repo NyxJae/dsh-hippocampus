@@ -30,12 +30,35 @@ function channel(path, signal) {
   })
 }
 
+export function turnCache(signal, ttl=300_000) {
+  const entries=new Map()
+  function clear(id) {
+    clearTimeout(entries.get(id)?.timer)
+    entries.delete(id)
+  }
+  signal.addEventListener('abort',()=>{ for (const id of entries.keys()) clear(id) },{once:true})
+  return {
+    clear,
+    get: id => entries.get(id)?.value,
+    async replace(id,pending) {
+      clear(id)
+      if (signal.aborted) return
+      const entry={timer:setTimeout(()=>clear(id),ttl).unref()}
+      entries.set(id,entry)
+      const result=await pending
+      if (entries.get(id)===entry && result?.assistant?.length) entry.value=result
+    },
+  }
+}
+
 export function searchService(path, signal, log, ready) {
   const quick = channel(path, signal), background = channel(path, signal)
   const vectors = vectorSearch(path,signal,log,ready)
   return {
-    async keyword(query, sessionId) {
-      const [words,picks]=await Promise.all([quick('keyword',query,sessionId),vectors(query,sessionId)])
+    cache: turnCache(signal),
+    prepare: (user,assistant) => vectors(null,null,null,{user,assistant}),
+    async keyword(query, sessionId, context) {
+      const [words,picks]=await Promise.all([quick('keyword',query,sessionId),vectors(query,sessionId,context)])
       if (signal.aborted || (!picks.length && !words.length)) return []
       // Refresh both lanes in one read snapshot after inference.
       const refs=words.map(({id,revision})=>({id,revision}))
@@ -100,6 +123,6 @@ export async function search({ query, auto = false, sync = false, keyword, seman
   if (result) setImmediate(() => void finish().then(text => { if (text && !signal.aborted) deliver(text) }).catch(e => log(e.message)))
   if (auto && !hits.length) return null
   const note = failed ? '本地关键词查询失败。' : hits.length ? '以下是本地混合检索匹配的历史资料，可能误匹配或遗漏，请核实适用性。' : '本地检索未命中可直接提供的条目，不能据此判断没有相关记忆。'
-  const state = result ? '语义召回正在后台进行，稍后按相同查询 ID 异步补充新增结果，无需轮询。' : '未配置语义模型，本次查询已结束。'
+  const state = result ? '语义召回正在后台进行，稍后按相同查询 ID 异步补充新增结果，无需轮询也无需 sleep/wait_agent 等形式阻塞等待。' : '未配置语义模型，本次查询已结束。'
   return message('本地', result ? '进行中' : failed ? '查询失败' : '已结束', note + state, hits)
 }

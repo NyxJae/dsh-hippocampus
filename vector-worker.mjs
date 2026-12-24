@@ -42,16 +42,28 @@ async function refresh() {
     parentPort.postMessage({warning:error.message})
   } finally { indexing=false }
 }
-parentPort.on('message',async ({id,query,sessionId})=>{
+parentPort.on('message',async ({id,query,sessionId,context,prepare})=>{
   querying++
   try {
+    if (prepare) {
+      const user=await engine.encode(prepare.user)
+      const assistant=await engine.chunks(prepare.assistant)
+      parentPort.postMessage({id,picks:{user,assistant}})
+      return
+    }
     const v=await engine.encode(query), picks=[]
     if (v) for (const [id,entry] of vectors) {
       if (sessionId && entry.sources?.includes(sessionId)) continue
-      const score=similarity(entry.v,v)
-      if (score>=0.35) picks.push({id,model,revision:entry.revision,score})
+      const current=similarity(entry.v,v)
+      let assistant=0
+      for (const chunk of context?.assistant ?? []) assistant=Math.max(assistant,similarity(entry.v,chunk))
+      const user=context?.user ? similarity(entry.v,context.user) : 0
+      // Thresholds were calibrated on individual cosines, not weighted scores.
+      const score=Math.max(current,assistant,user)
+      const rank=context ? 0.60*current+0.25*assistant+0.15*user : current
+      if (score>=0.35) picks.push({id,model,revision:entry.revision,score,rank,lanes:context ? [current,assistant,user] : [current]})
     }
-    picks.sort((a,b)=>b.score-a.score)
+    picks.sort((a,b)=>b.rank-a.rank)
     parentPort.postMessage({id,picks:picks.slice(0,8)})
   } catch(error) { parentPort.postMessage({id,warning:error.message,picks:[]}) }
   finally { querying-- }

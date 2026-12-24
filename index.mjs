@@ -16,6 +16,7 @@ export const name = 'hippocampus'
 export const inject = ['webServer', 'connection', 'llm', 'agents', 'sessions', 'tools', 'systemPrompt']
 const roles = ['recall', 'extract', 'organize']
 const primary = (s) => s && !['subagent', 'side'].includes(s.header.origin)
+export const sessionWorkspace = session => session.header.cwd?.trim() || undefined
 const human = (e) => e.type === 'user/message' && e.data.source.kind === 'user'
 const output = { schema: { type: 'string' }, render: (_, text) => [{ type: 'text', text }] }
 const required = { type: 'string', required: true }
@@ -217,7 +218,7 @@ export async function apply(ctx) {
     return search({ query, auto, sync, signal: life.signal, sent, log,
       keyword: text => service.keyword(text, session.id, auto ? service.cache.get(session.id) : undefined), count: service.count,
       semantic: route.model ? () => service.semantic(ctx.llm, route, query, async () =>
-        dialogue(await session.readEvents(0)).slice(-6), session.id) : null,
+        dialogue(await session.readEvents(0)).slice(-6), session.id, { workspace: sessionWorkspace(session) }) : null,
       deliver: text => deliver(agent, text, !auto),
     })
   }
@@ -262,7 +263,7 @@ export async function apply(ctx) {
               .map((x) => x.trim())
               .filter(Boolean),
           },
-          { actor: 'main', sessionId: agent.session.id },
+          { actor: 'main', sessionId: agent.session.id, workspace: sessionWorkspace(agent.session) },
         )
         return '已保存或已存在 ' + row.id
       },
@@ -307,12 +308,12 @@ export async function apply(ctx) {
           route,
           'extract',
           rows,
-          { saved, dialogue: history },
+          { saved, dialogue: history, workspace: sessionWorkspace(session) },
           signal,
         )
         signal.throwIfAborted()
         for (const row of results)
-          store.apply({ ...row, action: 'create' }, { actor: 'extract', sessionId: session.id })
+          store.apply({ ...row, action: 'create' }, { actor: 'extract', sessionId: session.id, workspace: sessionWorkspace(session) })
         log('抽取完成 ' + results.length + ' 条提议 ' + route.model)
       })
       .catch((err) => log('抽取失败 ' + err.message))

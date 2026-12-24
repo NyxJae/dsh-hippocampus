@@ -90,6 +90,8 @@ window.__ModuleLoader__.load({
       pausedLinks: ['已归档关联', 'Archived links'],
       pausedHint: ['两条记忆都生效后，关联会自动恢复。', 'Links resume when both memories are active.'],
       sources: ['来源会话', 'Source sessions'],
+      workspaces: ['来源工作区', 'Source workspaces'],
+      pathsHint: ['可选，每行一个路径', 'Optional, one path per line'],
       created: ['记录时间', 'Created'],
       updated: ['内容更新时间', 'Content updated'],
       modified: ['最后变更', 'Last changed'],
@@ -259,6 +261,7 @@ window.__ModuleLoader__.load({
       const [draft, set] = useState(row ?? { title: '', content: '', tags: [], relations: [] })
       const [tag, setTag] = useState('')
       const [others, choose] = useState([])
+      const [paths, setPaths] = useState(row?.workspaces?.join('\n') ?? '')
       const patch = (change) => set({ ...draft, ...change })
       const tags = [...new Set([...draft.tags, tag.trim()].filter(Boolean))]
       const add = () => {
@@ -295,6 +298,7 @@ window.__ModuleLoader__.load({
           ...(row ? ref(row) : {}),
           title: draft.title.trim(),
           content: draft.content.trim(),
+          workspaces: paths.split('\n').map(s => s.trim()).filter(Boolean),
           tags,
           ...(row?.status === 'archived' ? {} : { relations: draft.relations }),
         })
@@ -328,6 +332,7 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
+        field(t('workspaces'), input(t('workspaces'), paths, setPaths, { rows: 2, placeholder: t('pathsHint') })),
         line(
           box(
             'grow',
@@ -398,6 +403,7 @@ window.__ModuleLoader__.load({
           t('sources'),
           ' · ',
           row.sources.join(', ') || t('none'),
+          '\n', t('workspaces'), ' · ', row.workspaces?.join('\n') || t('none'),
         ),
         box('stack', box('meta', `${t('links')} · ${row.relations.length}`),
           row.relations.length > 0 && line(row.relations.map(id => h('span', { className: 'chip', key: id, title: id }, label(id)))),

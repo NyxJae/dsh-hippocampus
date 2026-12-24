@@ -20,7 +20,7 @@ function expiry(owner, ttlMs, now) {
   return now + ttlMs
 }
 
-const unpack = (record) => JSON.parse(record.snapshot)
+const unpack = (record) => ({ workspaces: [], ...JSON.parse(record.snapshot) })
 
 export function visibleLinks(rows, current = rows) {
   const live = new Set(current.filter(r => r.status !== 'archived').map(r => r.id))
@@ -283,7 +283,7 @@ export class Store {
     })
   }
 
-  apply(op, { actor, sessionId, owner }) {
+  apply(op, { actor, sessionId, workspace, owner }) {
     const { action } = op
     const user = actor === 'user'
     const agent = actor === 'agent'
@@ -366,6 +366,7 @@ export class Store {
           updatedAt: now,
           modifiedAt: now,
           sources: sessionId ? [text(sessionId, '来源会话')] : [],
+          workspaces: user ? strings(op.workspaces ?? [], '来源工作区') : workspace ? [text(workspace, '来源工作区')] : [],
           relations: [],
         }
         pending.set(row.id, row)
@@ -383,6 +384,7 @@ export class Store {
             }
             if (op.tags !== undefined) row.tags = strings(op.tags, '标签')
             if (action === 'edit') {
+              if (user && op.workspaces !== undefined) row.workspaces = strings(op.workspaces, '来源工作区')
               if (op.relations !== undefined) link(row, op.relations)
               break
             }
@@ -397,6 +399,7 @@ export class Store {
             for (const other of others) {
               links.push(...other.relations.filter(id => !archived(id)))
               row.sources = [...new Set([...row.sources, ...other.sources])]
+              row.workspaces = [...new Set([...row.workspaces, ...other.workspaces])]
               if (other.updatedAt > row.updatedAt) row.updatedAt = other.updatedAt
               if (op.tags === undefined) row.tags = [...new Set([...row.tags, ...other.tags])]
               if (op.content === undefined && row.content !== other.content)

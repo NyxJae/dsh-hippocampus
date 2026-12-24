@@ -71,11 +71,11 @@ export function searchService(path, signal, log, ready) {
       if (rows.length) background('count', rows.map(({ id, revision }) => ({ id, revision })), auto)
         .catch(e => { if (!signal.aborted) log('统计失败 ' + e.message) })
     },
-    async semantic(llm, route, query, history, sessionId) {
+    async semantic(llm, route, query, history, sessionId, { workspace } = {}) {
       const [rows, recent] = await Promise.all([background('list',sessionId), history()])
       signal.throwIfAborted()
       if (!rows.some(r => r.status === 'active')) return []
-      const ids = await single(llm, route, 'recall', rows, { recent, query }, signal)
+      const ids = await single(llm, route, 'recall', rows, { recent, query, workspace }, signal)
       const versions = new Map(rows.map(r => [r.id, r.revision]))
       const latest = new Map(visibleLinks(await background('list',sessionId)).map(r => [r.id, r]))
       return ids.map(id => latest.get(id)).filter(r => r?.status === 'active' && r.revision === versions.get(r.id))

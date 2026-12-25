@@ -34,10 +34,10 @@
 
 ## 安装与配置
 
-仅支持 **Windows x64**。在 DSH 插件管理中安装 [npm 包](https://www.npmjs.com/package/@nyxjae/dsh-hippocampus)，或执行
+支持 **Windows x64 和 Apple Silicon Mac（ARM64）**。在 DSH 插件管理中安装 [npm 包](https://www.npmjs.com/package/@nyxjae/dsh-hippocampus)，或执行
 
 ```powershell
-dsh plugin add @nyxjae/dsh-hippocampus@0.9.2
+dsh plugin add @nyxjae/dsh-hippocampus@0.10.0
 ```
 
 重启对应宿主，打开 **海马体 → 设置**。召回、提取、整理可以共用一个模型，也可以分别选择。未设置整理时间时只手动运行。源码版可直接从仓库根目录安装，同一配置档只启用一个版本。

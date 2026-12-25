@@ -1,6 +1,6 @@
 # 维护与打包
 
-当前目标为 Windows x64。仓库根目录使用本地包名，保留 private 以防误发。安装开发版时直接使用仓库根目录。
+同一个包面向 Windows x64 和 macOS arm64。仓库根目录使用本地包名，保留 private 以防误发。安装开发版时直接使用仓库根目录。
 
 ## 发布候选
 
@@ -18,7 +18,7 @@ npm run pack:public -- @your-scope/dsh-hippocampus
 
 模型随仓库及 npm 包一起交付。新版本把权重、词表、来源与许可放到 models/tiny27，按 [评测说明](../eval/README.md) 检查。编码方式改变时更新 tiny.mjs 中的指纹版本。宿主加载新插件后自动检查向量缓存。
 
-## 重建 Windows 运行库
+## 重建双平台运行库
 
 仅维护者更新运行库时需要。使用独立依赖目录，核对上游文件和许可再打包。
 
@@ -29,4 +29,4 @@ $env:NODE_PATH = Join-Path $build "node_modules"
 node scripts/runtime.cjs
 ```
 
-打包器仅保留 Windows x64 CPU 绑定。同步对应版本的 [ONNX Runtime 声明](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt) 和 Tokenizers 许可。
+打包器按运行进程的平台和架构选择 Windows x64 或 macOS arm64 CPU 绑定。Mac 需使用原生 ARM64 宿主。同步对应版本的 [ONNX Runtime 声明](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt) 和 Tokenizers 许可。

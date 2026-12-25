@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-hippocampus",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "private": true,
   "license": "MIT",
   "repository": {
@@ -36,12 +36,14 @@
     "evaluate": "node eval/run.mjs",
     "pack:public": "node scripts/pack.mjs"
   },
-  "description": "海马体 · Windows x64 上的 DSH 长期记忆，内置离线中文语义检索与 SQLite 全文检索",
+  "description": "海马体 · Windows x64 和 Apple Silicon Mac 上的 DSH 长期记忆，内置离线中文语义检索与 SQLite 全文检索",
   "os": [
-    "win32"
+    "win32",
+    "darwin"
   ],
   "cpu": [
-    "x64"
+    "x64",
+    "arm64"
   ],
   "files": [
     "*.mjs",

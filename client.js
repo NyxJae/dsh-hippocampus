@@ -15,7 +15,8 @@ window.__ModuleLoader__.load({
       example: ["例如：发版前要检查什么？","What should I check before release?"],
       contextPath: ["当前工作区（可选）","Current workspace (optional)"],
       independent: ["不带会话历史，不注入对话，不计召回次数。语义实验会将问题、路径和有效记忆发送给已保存的模型。","No chat history, injection or recall counts. Semantic testing sends the question, paths and live memories to the saved model."],
-      local: ["本地快查","Local search"],
+      local: ['本地快查', 'Local search'],
+      tinyMode: ['Tiny Embed · 不可用时回退 BM25', 'Tiny Embed · BM25 fallback only'],
       semantic: ["语义召回","Semantic recall"],
       both: ["共同命中","Both"],
       onlyLocal: ["仅本地","Local only"],
@@ -956,7 +957,7 @@ window.__ModuleLoader__.load({
           .filter(([, v]) => v != null).map(([label, v]) => t(label) + ' ' + v.toLocaleString())
         return box('pane stack ' + lane,
           line(box('heading grow', t(lane)), rows && box('chip', `${ms.toLocaleString()} ms`)),
-          box('meta', quick ? 'BM25 + Tiny Embed' : data.settings.recall.model || t('missingRoute')),
+          box('meta', quick ? t('tinyMode') : data.settings.recall.model || t('missingRoute')),
           !part && box('meta', t(results ? 'pendingLab' : 'beforeLab')),
           part?.error && h('details', { className: 'warning' },
             h('summary', null, t(/no credential/i.test(part.error) ? 'noCredentials' : 'failedLab')),

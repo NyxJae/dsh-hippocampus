@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import { randomUUID } from 'node:crypto'
 import { visibleLinks } from './store.mjs'
-import { vectorSearch, fuse } from './hybrid.mjs'
+import { vectorSearch, localSearch } from './hybrid.mjs'
 import { single } from './model.mjs'
 
 function channel(path, signal) {
@@ -57,16 +57,7 @@ export function searchService(path, signal, log, ready) {
   return {
     cache: turnCache(signal),
     prepare: (user,assistant) => vectors(null,null,null,{user,assistant}),
-    async keyword(query, sessionId, context) {
-      const [words,picks]=await Promise.all([quick('keyword',query,sessionId),vectors(query,sessionId,context)])
-      if (signal.aborted || (!picks.length && !words.length)) return []
-      // Refresh both lanes in one read snapshot after inference.
-      const refs=words.map(({id,revision})=>({id,revision}))
-      const rows=await quick('vectors',[...refs,...picks],sessionId)
-      const latest=new Map(rows.map(r=>[r.id,r]))
-      const fresh=words.map(r=>latest.get(r.id)).filter(r=>r && refs.some(w=>w.id===r.id && w.revision===r.revision))
-      return picks.length ? fuse(fresh,picks,rows,query) : fresh
-    },
+    local: (query, sessionId, context) => localSearch(vectors, quick, signal, query, sessionId, context),
     count: (rows, auto) => {
       if (rows.length) background('count', rows.map(({ id, revision }) => ({ id, revision })), auto)
         .catch(e => { if (!signal.aborted) log('统计失败 ' + e.message) })
@@ -99,7 +90,7 @@ export async function experiment(service, llm, route, data, signal) {
   const start = performance.now()
   let rows, usage
   if (lane === 'local') {
-    rows = localHits(await service.keyword(query.trim(), null))
+    rows = localHits(await service.local(query.trim(), null))
   } else if (lane === 'semantic') {
     if (!route.model) return { unavailable: true }
     rows = await service.semantic(llm, route, query.trim(), async () => [], null, {
@@ -137,13 +128,13 @@ export async function search({ query, auto = false, sync = false, keyword, seman
   }
   if (sync) return finish()
   let fast = [], failed = false
-  try { fast = await keyword(query) } catch (e) { failed = true; log('关键词召回失败 ' + e.message) }
+  try { fast = await keyword(query) } catch (e) { failed = true; log('本地快查失败 ' + e.message) }
   if (signal.aborted) return null
   const hits = take(localHits(fast))
   // Publish semantic additions only after the caller receives the local result.
   if (result) setImmediate(() => void finish().then(text => { if (text && !signal.aborted) deliver(text) }).catch(e => log(e.message)))
   if (auto && !hits.length) return null
-  const note = failed ? '本地关键词查询失败。' : hits.length ? '以下是本地混合检索匹配的历史资料，可能误匹配或遗漏，请核实适用性。' : '本地检索未命中可直接提供的条目，不能据此判断没有相关记忆。'
+  const note = failed ? '本地快查失败。' : hits.length ? '以下是本地快查匹配的历史资料，可能误匹配或遗漏，请核实适用性。' : '本地检索未命中可直接提供的条目，不能据此判断没有相关记忆。'
   const state = result ? '语义召回正在后台进行，稍后按相同查询 ID 异步补充新增结果，无需轮询也无需 sleep/wait_agent 等形式阻塞等待。' : '未配置语义模型，本次查询已结束。'
   return message('本地', result ? '进行中' : failed ? '查询失败' : '已结束', note + state, hits)
 }

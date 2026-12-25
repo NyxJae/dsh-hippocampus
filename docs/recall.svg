@@ -5,6 +5,6 @@
 <path stroke="#57768b" stroke-width="3" d="M155 58v20M420 58v20M685 58v20M220 127v28M620 127v28M220 243v29M620 243v29"/>
 <path fill="#57768b" d="M148 70h14l-7 9zM413 70h14l-7 9zM678 70h14l-7 9zM213 146h14l-7 9zM613 146h14l-7 9zM213 263h14l-7 9zM613 263h14l-7 9z"/>
 <rect x="32" y="79" width="776" height="50" rx="12" fill="#163953"/><text x="420" y="113" fill="white" font-size="25">本机记忆库 · SQLite</text>
-<g transform="translate(32 155)" fill="#086054"><rect width="376" height="89" rx="13" fill="#cff4e9"/><text x="188" y="37" font-size="27" font-weight="700">本地快查</text><text x="188" y="70" font-size="23">关键词 + Tiny Embed</text><text x="188" y="148" font-size="24" font-weight="600">首步提供候选</text></g>
+<g transform="translate(32 155)" fill="#086054"><rect width="376" height="89" rx="13" fill="#cff4e9"/><text x="188" y="37" font-size="27" font-weight="700">本地快查</text><text x="188" y="70" font-size="23">Tiny Embed · 故障时用 BM25</text><text x="188" y="148" font-size="24" font-weight="600">首步提供候选</text></g>
 <g transform="translate(432 155)" fill="#344b99"><rect width="376" height="89" rx="13" fill="#e0e6ff"/><text x="188" y="37" font-size="27" font-weight="700">后台语义召回</text><text x="188" y="70" font-size="23">通用模型 + 近期对话</text><text x="188" y="148" font-size="24" font-weight="600">异步补充新命中</text></g>
 </svg>

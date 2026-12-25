@@ -52,7 +52,8 @@ parentPort.on('message',async ({id,query,sessionId,context,prepare})=>{
       return
     }
     const v=await engine.encode(query), picks=[]
-    if (v) for (const [id,entry] of vectors) {
+    if (!v) { parentPort.postMessage({id,picks:null}); return }
+    for (const [id,entry] of vectors) {
       if (sessionId && entry.sources?.includes(sessionId)) continue
       const current=similarity(entry.v,v)
       let assistant=0
@@ -65,7 +66,7 @@ parentPort.on('message',async ({id,query,sessionId,context,prepare})=>{
     }
     picks.sort((a,b)=>b.rank-a.rank)
     parentPort.postMessage({id,picks:picks.slice(0,8)})
-  } catch(error) { parentPort.postMessage({id,warning:error.message,picks:[]}) }
+  } catch(error) { parentPort.postMessage({id,warning:error.message,picks:null}) }
   finally { querying-- }
 })
 void refresh()

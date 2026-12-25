@@ -4,7 +4,7 @@ export function vectorSearch(path, signal, log, ready) {
   const worker = new Worker(new URL('./vector-worker.mjs',import.meta.url),{workerData:path,execArgv:[]})
   let seq=0, available=false
   const pending=new Map()
-  function finish(id, picks=[]) {
+  function finish(id, picks=null) {
     const item=pending.get(id)
     if (!item) return
     clearTimeout(item.timer)
@@ -21,14 +21,14 @@ export function vectorSearch(path, signal, log, ready) {
     if (signal.aborted) return
     if (m.warning) log('向量召回 '+m.warning)
     if (m.ready) {
-      available=m.size>0
+      available=true
       ready?.(m)
       log(`本地向量就绪 ${m.size} 条，本次编码 ${m.encoded} 条`)
     } else if (m.id) finish(m.id,m.picks)
   })
   signal.addEventListener('abort',()=>{stop();void worker.terminate()},{once:true})
   return (query, sessionId, context, prepare)=>{
-    if (!available || signal.aborted || pending.size>=8) return Promise.resolve([])
+    if (!available || signal.aborted || pending.size>=8) return Promise.resolve(null)
     const id=++seq
     return new Promise(resolve=>{
       pending.set(id,{resolve,timer:setTimeout(()=>finish(id),prepare ? 30000 : 2000)})
@@ -37,32 +37,26 @@ export function vectorSearch(path, signal, log, ready) {
   }
 }
 
-// Cosine thresholds are for Tiny c32b16, not portable to a different encoder.
-export function fuse(words,picks,rows,query) {
-  const scores=new Map(picks.map(p=>[p.id,p]))
-  // A strong historical match must not raise the cutoff for the current question.
-  const eligible=new Set()
-  for (let i=0;i<(picks[0]?.lanes?.length ?? 1);i++) {
-    const strength=p=>p.lanes?.[i] ?? p.score
-    const [top,second=0]=picks.map(strength).sort((a,b)=>b-a)
+// Calibrated on Tiny c32b16. Even the best match must clear the absolute floor.
+export function selectVectors(picks) {
+  const eligible = new Set()
+  for (let i = 0; i < (picks[0]?.lanes?.length ?? 1); i++) {
+    const strength = p => p.lanes?.[i] ?? p.score
+    const top = Math.max(...picks.map(strength))
     for (const p of picks) {
-      const s=strength(p)
-      if ((s>=0.59 && top-s<=0.045) || (s===top && top>=0.53 && top-second>=0.065)) eligible.add(p.id)
+      const score = strength(p)
+      if (score >= 0.55 && top - score <= 0.045) eligible.add(p.id)
     }
   }
-  const ranked=new Map()
-  for (const [i,row] of words.entries()) {
-    const p=scores.get(row.id)
-    const score=p?.revision===row.revision ? p.score : 0
-    const text = [row.title,...row.tags,row.content].join(' ').toLowerCase()
-    const exact = text.includes(query.trim().toLowerCase()) || (query.match(/[a-z][a-z0-9_.-]+/gi) || []).some(t=>text.includes(t.toLowerCase()))
-    if (!exact && score<0.51 && query.trim().length>4) continue
-    ranked.set(row.id,{row,rank:0.54-i*0.04+Math.max(0,(score ? p.rank ?? score : 0)-0.4)+(exact?0.35:0)})
-  }
-  for (const row of rows) {
-    const p=scores.get(row.id)
-    if (!p || p.revision!==row.revision || ranked.has(row.id)) continue
-    if (eligible.has(p.id)) ranked.set(row.id,{row,rank:p.rank ?? p.score})
-  }
-  return [...ranked.values()].sort((a,b)=>b.rank-a.rank).slice(0,3).map(x=>x.row)
+  return picks.filter(p => eligible.has(p.id)).sort((a,b) => (b.rank ?? b.score) - (a.rank ?? a.score))
+}
+
+// null means Tiny could not run. An empty result is a successful search.
+export async function localSearch(vectors, quick, signal, query, sessionId, context) {
+  const picks = await vectors(query, sessionId, context)
+  if (signal.aborted) return []
+  if (picks === null) return quick('keyword', query, sessionId)
+  const selected = selectVectors(picks)
+  if (!selected.length) return []
+  return (await quick('vectors', selected, sessionId)).slice(0, 3)
 }

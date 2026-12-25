@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { fixture, start } from './eval/fixture.mjs'
-import { fuse, vectorSearch } from './hybrid.mjs'
+import { localSearch, selectVectors, vectorSearch } from './hybrid.mjs'
 
 test('离线语义、缓存复用、模型更新与跨连接改写',async t=>{
  const {path,store,apply,create}=fixture()
@@ -16,7 +16,7 @@ test('离线语义、缓存复用、模型更新与跨连接改写',async t=>{
  assert.equal((await run.next()).encoded,2)
  const q='怎么把整个网页拍下来'
  assert.equal(store.keyword(q).length,0)
- assert.equal((await run.service.keyword(q))[0]?.id,a.id)
+ assert.equal((await run.service.local(q))[0]?.id,a.id)
  const cache=id=>db.prepare('SELECT model,length(vector) n FROM tiny_cache WHERE id=?').get(id)
  assert.equal(cache(b.id).n,1024)
  run.close();run=start(path);assert.equal((await run.next()).encoded,0)
@@ -33,12 +33,22 @@ test('离线语义、缓存复用、模型更新与跨连接改写',async t=>{
  store.purgeArchived([apply('archive',restored)])
  assert.equal(cache(a.id),undefined)
 })
-test('混合召回保留标识符，过滤弱命中并去重',()=>{
- const rows=['ABC-32','报告','会议','材料'].map((title,i)=>({title,tags:[],content:'',id:String(i),revision:1}))
- const p=rows.slice(1).map(r=>({...r,score:0.61}))
- assert.equal(fuse(rows,p,rows,'ABC-32')[0].id,'0')
- assert.equal(fuse(rows,p,rows,'ABC-32').length,3)
- assert.deepEqual(fuse([rows[1]],[{...rows[1],score:0.4}],rows,'报告显示器价钱'),[])
+test('Tiny 零命中、低于门槛及取消均不调用关键词，只有不可用才回退', async () => {
+  const calls = []
+  const ctrl = new AbortController()
+  const quick = async (type, input, session) => { calls.push([type, input, session]); return [{ id: 'hit' }] }
+  const run = picks => localSearch(async () => picks, quick, ctrl.signal, 'Agent', 'session')
+  assert.deepEqual(await run([]), [])
+  assert.deepEqual(await run([{ id: 'hit', score: 0.549 }]), [])
+  assert.deepEqual(calls, [])
+  const hit = { id: 'hit', score: 0.55 }
+  assert.equal((await run([hit])).length, 1)
+  assert.deepEqual(calls.shift(), ['vectors', [hit], 'session'])
+  assert.equal((await run(null)).length, 1)
+  assert.deepEqual(calls.shift(), ['keyword', 'Agent', 'session'])
+  ctrl.abort()
+  assert.deepEqual(await run(null), [])
+  assert.deepEqual(calls, [])
 })
 
 test('按会话先排除再取前三，向量和模型均不受本会话候选挤占', async t => {
@@ -62,10 +72,10 @@ test('按会话先排除再取前三，向量和模型均不受本会话候选�
   await ready.promise
   assert.equal((await candidates(q)).length,8)
   assert.deepEqual(ids(await candidates(q,'current')),ids(other))
-  const hits = await run.service.keyword(q,'current')
+  const hits = await run.service.local(q,'current')
   assert.ok(hits.length > 0 && hits.every(r=>!r.sources.includes('current')))
-  assert.deepEqual(ids(await run.service.keyword('截图','current')),ids(other))
-  assert.ok((await run.service.keyword('截图','other')).some(r=>r.sources.includes('current')))
+  assert.deepEqual(ids(await run.service.local('截图','current')),ids(other))
+  assert.ok((await run.service.local('截图','other')).some(r=>r.sources.includes('current')))
   let input
   const llm={async *stream({messages}) {
     input=JSON.parse(messages.at(-1).content[0].text)
@@ -117,11 +127,11 @@ test('真实 Tiny 从长回复尾块找回短追问指代，主动查询独立',
   const q='就这个吧'
   const ctx=await s.prepare('你推荐哪个','啊'.repeat(1020)+'整页截图 截图使用浏览器的整页捕获功能')
   assert.equal(ctx.assistant.length,3)
-  const before=await s.keyword(q,'a')
-  const hits=await s.keyword(q,'a',ctx)
+  const before=await s.local(q,'a')
+  const hits=await s.local(q,'a',ctx)
   t.diagnostic(JSON.stringify({before:before.map(r=>r.title),after:hits.map(r=>r.title)}))
   assert.equal(hits[0]?.id,target.id)
-  assert.deepEqual(await s.keyword(q,'a'),before)
+  assert.deepEqual(await s.local(q,'a'),before)
 })
 
 test('换话题时历史高分不抬高当前问题门槛，按加权分排序',()=>{
@@ -129,5 +139,5 @@ test('换话题时历史高分不抬高当前问题门槛，按加权分排序',
     {id:'new',revision:1,lanes:[0.68,0.2,0.1],score:0.68,rank:0.473},
     {id:'old',revision:1,lanes:[0.1,0.97,0.3],score:0.97,rank:0.3475},
   ]
-  assert.deepEqual(fuse([],picks,picks,'新问题').map(r=>r.id),['new','old'])
+  assert.deepEqual(selectVectors(picks).map(r=>r.id),['new','old'])
 })

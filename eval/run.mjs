@@ -13,7 +13,7 @@ for(const file of ['cases','difficult','extra']){
     if(ready.size!==docs.length) throw Error('缓存不完整')
     for(const [q,t] of qs){
       const before=store.keyword(q)
-      const start=performance.now(),after=await run.service.keyword(q)
+      const start=performance.now(),after=await run.service.local(q)
       results.push({file,q,t,ms:performance.now()-start,before:before.map(x=>docs.indexOf(x.title)),after:after.map(x=>docs.indexOf(x.title))})
     }
   } finally {run.close();store.close()}

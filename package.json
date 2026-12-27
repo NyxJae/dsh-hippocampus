@@ -9,7 +9,7 @@
   },
   "type": "module",
   "engines": {
-    "dsh": "^0.3.0-rc.4 || 0.4.0-rc.1"
+    "dsh": "0.3.0-rc.5 || 0.4.0-rc.1"
   },
   "exports": {
     ".": "./index.mjs",
@@ -32,9 +32,10 @@
     }
   },
   "scripts": {
+    "check:dsh": "node scripts/check-dsh-compat.mjs",
     "test": "node --test *.test.mjs",
     "evaluate": "node eval/run.mjs",
-    "pack:public": "node scripts/pack.mjs"
+    "pack:public": "node scripts/check-dsh-compat.mjs && node scripts/pack.mjs"
   },
   "description": "海马体 · Windows x64 和 Apple Silicon Mac 上的 DSH 长期记忆，内置离线中文语义检索与 SQLite 全文检索",
   "os": [

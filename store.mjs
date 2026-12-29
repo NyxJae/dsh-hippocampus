@@ -283,17 +283,22 @@ export class Store {
     })
   }
 
-  apply(op, { actor, sessionId, workspace, owner }) {
+  apply(op, { actor, sessionId, workspace, owner, journal, verifiedSource }) {
     const { action } = op
     const user = actor === 'user'
     const agent = actor === 'agent'
     if (!user && !agent && !(['extract', 'main'].includes(actor) && action === 'create')) {
       throw new Error('当前角色没有此操作权限')
     }
-    if (!user && !['create', 'edit', 'archive', 'merge'].includes(action))
+    if (agent && typeof op.content === 'string' && /来源会话[：:\s`]*session-[0-9a-f-]{36}/i.test(op.content))
+      throw Error('正文请省略来源会话编号，拆分时用 origins 继承来源')
+    const restoring = agent && action === 'restore' && owner && journal?.owner === owner &&
+      journal.archived.has(op.id) && journal.archived.get(op.id) === op.revision
+    if (!user && !restoring && !['create', 'edit', 'archive', 'merge'].includes(action))
       throw new Error('后台不能置顶或恢复记忆')
     if (!user && !agent && op.relations !== undefined) throw new Error('保存记忆不能修改关联')
-    return this.#write(() => {
+    const changes = []
+    const result = this.#write(() => {
       if (
         agent &&
         owner !== undefined &&
@@ -312,7 +317,8 @@ export class Store {
         const record = lookup.get(id)
         if (!record) throw new Error(`记忆不存在 ${id}`)
         const row = unpack(record)
-        if (!user && row.status !== 'active') throw new Error('后台不能修改置顶或归档记忆，请重新读取')
+        if (!user && row.status !== 'active' && !(restoring && id === op.id && row.status === 'archived'))
+          throw new Error('后台不能修改置顶或归档记忆，请重新读取')
         pending.set(id, row)
         return row
       }
@@ -354,6 +360,18 @@ export class Store {
           WHERE json_extract(snapshot,'$.content')=? AND json_extract(snapshot,'$.status')<>'archived' LIMIT 1`,
           )
           .get(content)
+        const origins = []
+        if (agent) {
+          if (!Array.isArray(op.origins) || !op.origins.length) throw Error('请用 origins 指定拆分原条目和版本')
+          for (const ref of op.origins) {
+            const source = lookup.get(text(ref.id, '原条目 ID'))
+            if (!source) throw Error('拆分原条目不存在')
+            const original = unpack(source)
+            if (original.status !== 'active' || original.revision !== ref.revision) throw Error('拆分来源状态或版本冲突')
+            origins.push(original)
+          }
+          if (duplicate) throw Error('正文已存在，请核对后合并来源')
+        }
         if (duplicate) return unpack(duplicate)
         row = {
           id: randomUUID(),
@@ -365,8 +383,8 @@ export class Store {
           createdAt: now,
           updatedAt: now,
           modifiedAt: now,
-          sources: sessionId ? [text(sessionId, '来源会话')] : [],
-          workspaces: user ? strings(op.workspaces ?? [], '来源工作区') : workspace ? [text(workspace, '来源工作区')] : [],
+          sources: agent ? [...new Set(origins.flatMap(r => r.sources))] : sessionId ? [text(sessionId, '来源会话')] : [],
+          workspaces: agent ? [...new Set(origins.flatMap(r => r.workspaces))] : user ? strings(op.workspaces ?? [], '来源工作区') : workspace ? [text(workspace, '来源工作区')] : [],
           relations: [],
         }
         pending.set(row.id, row)
@@ -385,6 +403,16 @@ export class Store {
             if (op.tags !== undefined) row.tags = strings(op.tags, '标签')
             if (action === 'edit') {
               if (user && op.workspaces !== undefined) row.workspaces = strings(op.workspaces, '来源工作区')
+              // Only a trusted maintenance caller can supply a verified source, never tool arguments.
+              if (user && verifiedSource) {
+                if (row.status !== 'active' || row.sources.length || row.workspaces.length) throw Error('来源已变化')
+                const source = text(verifiedSource.sessionId, '来源会话')
+                const suffix = '来源会话 `' + source + '`。'
+                if (!row.content.endsWith(suffix)) throw Error('原文来源不匹配')
+                row.content = text(row.content.slice(0, -suffix.length), '正文')
+                row.sources = [source]
+                row.workspaces = [text(verifiedSource.workspace, '工作区')]
+              }
               if (op.relations !== undefined) link(row, op.relations)
               break
             }
@@ -449,6 +477,10 @@ export class Store {
       const insert = this.#db.prepare('INSERT INTO memory_fts(rowid,tags,title,content) VALUES(?,?,?,?)')
       const record = this.#db.prepare('INSERT INTO revisions(id,revision,snapshot) VALUES(?,?,?)')
       for (const item of pending.values()) {
+        if (agent && journal) {
+          const before = item.revision ? unpack(lookup.get(item.id)) : null
+          changes.push({ before, after: item })
+        }
         item.revision++
         item.modifiedAt = now
         const snapshot = JSON.stringify(item)
@@ -460,5 +492,14 @@ export class Store {
       if (!agent) this.#db.exec('UPDATE hippocampus_state SET generation=generation+1 WHERE id=1')
       return row
     })
+    // Publish only committed writes. Rollbacks never grant restore rights.
+    if (agent && journal && changes.length) {
+      journal.operations.push({ action, id: result.id, origins: action === 'create' ? op.origins.map(r => r.id) : undefined, changes })
+      for (const { after } of changes) {
+        if (after.status === 'archived') journal.archived.set(after.id, after.revision)
+        else journal.archived.delete(after.id)
+      }
+    }
+    return result
   }
 }

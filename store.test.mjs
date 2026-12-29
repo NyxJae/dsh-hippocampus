@@ -167,11 +167,46 @@ if (process.argv[2] === '--db-peer') {
     assert.deepEqual(db.history(b.id)[1], b)
   })
 
+  test('拆分按版本继承多个来源，不改原条目，拒绝伪造和过期引用', t => {
+    const db = open(t)
+    const make = (s, w) => db.apply(create(s), { actor: 'main', sessionId: s, workspace: w })
+    const a = make('a', 'one'), b = make('b', 'one'), c = make('c', 'two')
+    const op = { ...create('new'), origins: [a,b,c,a].map(ref), sources: ['fake'] }
+    assert.throws(() => db.apply(create('new'), agent), /origins/)
+    assert.throws(() => db.apply({ ...op, origins: [{ id: a.id, revision: 0 }] }, agent), /版本/)
+    assert.throws(() => db.apply({ ...op, content: '事实。来源会话 `session-00000000-0000-0000-0000-000000000000`。' }, agent), /来源会话编号/)
+    const child = db.apply(op, agent)
+    assert.deepEqual(child.sources, ['a','b','c'])
+    assert.deepEqual(child.workspaces, ['one','two'])
+    assert.deepEqual(db.history(a.id), [a])
+    assert.ok(!db.recallCandidates('b').some(r => r.id === child.id))
+    assert.throws(() => db.apply(op, agent), /已存在/)
+  })
+
+  test('只允许本次租约恢复自己归档的版本，失败操作不进入审阅', t => {
+    const db = open(t), owner = 'round'
+    const journal = { owner, operations: [], archived: new Map() }
+    const opts = { ...agent, owner, journal }
+    const change = (r, action, ctx = opts) => db.apply({ action, ...ref(r) }, ctx)
+    const old = change(db.apply(create('old'), user), 'archive', user)
+    assert.ok(db.acquire(owner, 30000))
+    assert.throws(() => change(old, 'restore'))
+    const a = change(db.apply(create('a'), user), 'archive')
+    assert.equal(change(a, 'restore').status, 'active')
+    const b = change(db.apply(create('b'), user), 'archive')
+    const external = change(change(b, 'restore', user), 'archive', user)
+    assert.throws(() => change(b, 'restore'), /冲突/)
+    assert.throws(() => change(external, 'restore'))
+    assert.equal(journal.operations.length, 3)
+    db.release(owner, true)
+    assert.throws(() => change(b, 'restore'), /租约/)
+  })
+
   test('租约过期与接管、失败重试、成功后跳过自身改动', (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: 10000 })
     const db = open(t)
     assert.equal(db.changed(), false)
-    db.apply(create('一'), user)
+    const original = db.apply(create('一'), user)
     assert.ok(db.acquire('a', 10))
     assert.ok(db.renew('a', 20))
     t.mock.timers.tick(15)
@@ -184,7 +219,7 @@ if (process.argv[2] === '--db-peer') {
     assert.ok(db.release('b', false))
     assert.ok(db.changed())
     assert.ok(db.acquire('c', 10))
-    db.apply(create('整理'), { ...agent, owner: 'c' })
+    db.apply({ ...create('整理'), origins: [ref(original)] }, { ...agent, owner: 'c' })
     assert.ok(db.release('c', true))
     assert.equal(db.changed(), false)
   })

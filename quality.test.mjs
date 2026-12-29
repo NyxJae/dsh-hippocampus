@@ -56,6 +56,7 @@ test('recall and extraction exclude archived links without changing storage', as
   for (const kind of ['recall', 'extract']) {
     const llm = { async *stream({messages}) {
       const data = JSON.parse(messages[0].content[0].text)
+      if (kind === 'recall') assert.ok(!('sessionArchived' in data || 'sessionMemories' in data))
       assert.deepEqual(data.memories.map(m => m.relations), [['c'], ['a']])
       yield end(text(kind === 'recall' ? '{"ids":[]}' : '{"memories":[]}'))
       yield finished
@@ -118,16 +119,56 @@ test('first pass, live review, one reminder, no further successful reviews', asy
   assert.equal(requests[5].messages.at(-1).isError, true)
 })
 
-test('empty, thinking only and no advice have no suffix', async () => {
-  for (const value of ['', '<think>hidden</think>', '无建议', '没有建议。']) {
+test('empty and thinking only have no suffix', async () => {
+  for (const value of ['', '<think>hidden</think>']) {
     const { requests, reviews } = await scenario([check, review], value)
     assert.equal(reviews.length, 1)
     assert.equal(requests[2].messages.at(-1).content[0].text, '此工具暂时有问题')
   }
 })
-test('at most two provider attempts even when the reviewer fails', async () => {
+test('无建议是成功完成评价', async () => {
+  const { logs, requests } = await scenario([check, review], '无建议')
+  assert.ok(logs.includes('质量评价完成'))
+  assert.match(requests[2].messages.at(-1).content[0].text, /^无建议/)
+})
+test('one provider attempt even when the reviewer fails', async () => {
   const { reviews, requests } = await scenario([check, review, review, review], true)
-  assert.equal(reviews.length, 2)
+  assert.equal(reviews.length, 1)
   assert.equal(requests[2].messages.at(-1).content[0].text, '此工具暂时有问题')
   assert.equal(requests[4].messages.at(-1).isError, true)
+})
+test('评价对照拆合和修改，只包含本轮归档并可恢复', async t => {
+  const { fixture } = await import('./eval/fixture.mjs')
+  const { store, create, apply } = fixture()
+  t.after(() => store.close())
+  const ref = ({id,revision}) => ({id,revision})
+  apply('archive',ref(create('过去','old-secret')))
+  const a=create('例外','原规则含例外'), b=create('重复','待合并'), c=create('个人','独特事实')
+  const steps = [[check,{}], ['change_memory',{action:'create', origins:[ref(a)], title:'例外', content:'独立例外'}],
+    ['change_memory',{action:'edit', ...ref(a), content:'主规则'}],
+    ['change_memory',{action:'merge',id:a.id,revision:2,others:[ref(b)],content:'合并规则'}],
+    ['change_memory',{action:'archive',...ref(c)}],[review,{}],
+    ['change_memory',{action:'restore',id:c.id,revision:2}]]
+  let payload, count = 0
+  const llm = { resolveModelInfo: async () => ({}), async *stream({model,messages}) {
+    if (model === recall.model) {
+      count++
+      payload = JSON.parse(messages[0].content[0].text)
+      yield end(text('检查误归档'))
+    } else {
+      const step = steps.shift()
+      yield end(step ? { type:'tool-call', name:step[0], arguments:JSON.stringify(step[1]), id:String(steps.length) } : text('完成'))
+    }
+    yield finished
+  }}
+  await organize(llm,store,route,new AbortController().signal,()=>{},recall)
+  assert.equal(count,1)
+  assert.doesNotMatch(JSON.stringify(payload), /old-secret/)
+  const [split,edit,merge,archive]=payload.operations
+  assert.deepEqual(split.origins,[a.id])
+  assert.equal(edit.changes[0].previous.content,'原规则含例外')
+  assert.equal(edit.changes[0].next.content,'主规则')
+  assert.ok(merge.changes.some(x=>x.id===b.id && x.next.status==='archived'))
+  assert.equal(archive.changes[0].next.content,'独特事实')
+  assert.equal(store.history(c.id)[0].status,'active')
 })

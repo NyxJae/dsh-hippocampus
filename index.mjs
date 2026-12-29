@@ -305,14 +305,13 @@ export async function apply(ctx) {
       .then(async () => {
         const history = dialogue(await session.readEvents(0, e.seq + 1))
         signal.throwIfAborted()
-        const rows = store.list().filter(r => r.status !== 'archived')
-        const saved = rows.filter((r) => r.sources.includes(session.id)).map((r) => r.id)
+        const rows = store.list()
         const results = await single(
           ctx.llm,
           route,
           'extract',
           rows,
-          { saved, dialogue: history, workspace: sessionWorkspace(session) },
+          { sessionId: session.id, dialogue: history, workspace: sessionWorkspace(session) },
           signal,
         )
         signal.throwIfAborted()

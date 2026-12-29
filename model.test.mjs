@@ -185,7 +185,7 @@ test('T13 keeps the original dialogue across summaries and ignores injected cont
   )
   assert.equal(dialogue(events).at(-1).text, '改成甲')
 })
-test('T11 full input keeps source markers, excludes archived content and disables tools', async () => {
+test('T11 groups by session, excludes unrelated archives and disables tools', async () => {
   let invocation
   const llm = {
     async *stream(opts) {
@@ -200,13 +200,30 @@ test('T11 full input keeps source markers, excludes archived content and disable
     { provider: 'p', model: 'a', effort: 'xhigh', prompt: '关注偏好' },
     'extract',
     [
-      { id: '1', status: 'active' },
-      { id: '2', status: 'archived' },
+      { id: '1', status: 'active', sources: ['other'] },
+      { id: '2', status: 'archived', sources: ['other'], content: '不应发送' },
+      { id: '3', status: 'active', sources: ['other','local'], content: '合并结果', relations: ['1','2','4'] },
+      { id: '4', status: 'archived', sources: ['local'], title: '旧话', content: '曾经记录' },
+      { id: '5', status: 'pinned', sources: ['local'] },
     ],
-    { saved: ['1'], dialogue: ['hello'] },
+    { sessionId: 'local', dialogue: [{ turn: 1, role: 'user', text: '旧话' }, { turn: 2, role: 'user', text: '新问题' }] },
   )
   const data = JSON.parse(invocation.messages[0].content[0].text)
-  assert.deepEqual(data.saved, ['1'])
+  assert.deepEqual(data.sessionMemories.map(r => r.id), ['3','5'])
+  assert.deepEqual(data.sessionMemories[0].relations, ['1'])
+  assert.deepEqual(data.sessionArchived, [{ title: '旧话', content: '曾经记录' }])
+  assert.doesNotMatch(JSON.stringify(data), /不应发送|sessionId|"saved"/)
+  assert.equal(JSON.stringify(data).split('合并结果').length, 2)
+  assert.equal(data.currentTurn, 2)
+  assert.equal(data.dialogue.length, 2)
+  assert.match(invocation.system, /零写入.*成功/)
+  assert.match(invocation.system, /达标的每一项都必须记/)
+  assert.match(invocation.system, /明确结论时直接执行.*仅遇到未覆盖.*冲突/)
+  assert.match(invocation.system, /重查的成本.*误导/)
+  assert.doesNotMatch(invocation.system, /默认跳过|默认不记/)
+  for (const criterion of ['证据明确', '本轮新增', '跨会话价值', '存放位置合适']) {
+    assert.ok(invocation.system.includes(criterion))
+  }
   assert.deepEqual(
     data.memories.map((r) => r.id),
     ['1'],

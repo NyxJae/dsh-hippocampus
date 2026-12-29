@@ -4,6 +4,22 @@ import { generate, systemFor, parseReply, single, user } from './model.mjs'
 import { search } from './search.mjs'
 import { due, compact, organize } from './organize.mjs'
 
+test('主动回忆指导不依赖置顶，仅面向主会话', async () => {
+  const { memoryGuidance, searchDescription } = await import('./index.mjs')
+  const render = origin => memoryGuidance.text({ session: { header: { origin } } })
+  assert.equal(memoryGuidance.name, 'memory:guidance')
+  assert.equal(memoryGuidance.interpolate, false)
+  for (const origin of ['subagent', 'side']) assert.equal(render(origin), '')
+  for (const origin of ['user', undefined]) {
+    const text = render(origin)
+    assert.match(text, /新会话.*换话题.*工具返回/)
+    assert.match(text, /先调用 memory_search.*sync=true/)
+    assert.match(text, /无需重复查/)
+    assert.match(text, /记忆不构成授权/)
+  }
+  assert.match(searchDescription, /主动用.*sync=true.*排除来源含本会话/)
+})
+
 function timedStream(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const owner = new AbortController()

@@ -16,6 +16,18 @@ export const name = 'hippocampus'
 export const inject = ['webServer', 'connection', 'llm', 'agents', 'sessions', 'tools', 'systemPrompt']
 const roles = ['recall', 'extract', 'organize']
 const primary = (s) => s && !['subagent', 'side'].includes(s.header.origin)
+export const memoryGuidance = {
+  name: 'memory:guidance', order: 7999, interpolate: false,
+  text: ({ session }) => primary(session) ? [
+    '# 海马体 · 主动回忆',
+    '新会话第一条消息、旧会话换话题或恢复工作时，以及每次收到新要求时，先判断哪些已知背景会改变回答或行动。任务进行中，进入新阶段、工具返回关键线索、遇到障碍或要做重要选择时也重新判断，无需等用户再次发言。',
+    '闲聊、推荐和生活安排要考虑用户的兴趣、关系、习惯和现实条件。设计、选型和协作要考虑审美、取舍、历史纠正及决定的原因。排障和高风险操作要考虑环境限制、类似故障与已验证的教训。按任务联想跨项目经验，核对适用条件。',
+    '自动召回可能遗漏或迟到。对于上述场景，若上下文缺少会影响当前结果的背景，先调用 memory_search，再给建议、确定外部搜索方向、采取行动或询问用户。用要了解的具体信息组织查询，别只复述原话。当前回答或下一步依赖结果时传 sync=true；可并行推进时用默认查询。不要等用户提醒。',
+    '优先使用已有信息。同一问题刚查过、信息已足够、简单事实或连续小操作无需重复查。只补查新缺口。本会话事实查对话原文。以当前明确要求为准，记忆不构成授权。自然使用相关信息，避免展示无关隐私或把私人细节带进外部搜索。对可能变化的情况保留条件，只追问必要的未知项。',
+  ].join('\n') : '',
+  retirement: '海马体主动回忆指导已撤回。'
+}
+export const searchDescription = '需要个性化建议、回顾决定或在新线索下查经验时主动用。按缺少的背景提问。当前回答或下一步依赖结果时传 sync=true，跳过本地快查，等待语义结果。默认先返回本地 Tiny 候选，不可用时回退关键词，语义结果按查询 ID 异步补充，无需轮询。所有模式排除来源含本会话的记忆。未命中不能断言不存在。'
 export const sessionWorkspace = session => session.header.cwd?.trim() || undefined
 const human = (e) => e.type === 'user/message' && e.data.source.kind === 'user'
 const output = { schema: { type: 'string' }, render: (_, text) => [{ type: 'text', text }] }
@@ -188,6 +200,7 @@ export async function apply(ctx) {
     life.abort()
     if (!running) store.close()
   })
+  ctx.systemPrompt.section(memoryGuidance)
   ctx.systemPrompt.section({
     name: 'memory:pinned',
     order: 8000,
@@ -240,8 +253,7 @@ export async function apply(ctx) {
   ctx.tools.register(
     defineTool({
       name: 'memory_search',
-      description:
-        '用自然语言或关键词查记忆。所有模式均排除来源含当前会话的记忆，本会话事实请核对对话原文。默认先返回本地 Tiny 向量候选，Tiny 不可用时才改用关键词，可能误匹配或遗漏，语义结果按同一查询 ID 稍后异步补充，无需轮询。未命中不能断言没有相关记忆。下一步依赖精确历史时传 sync=true，跳过本地快查，只等待语义模型直接返回。',
+      description: searchDescription,
       parameters: { query: required, sync: { type: 'boolean' } },
       output,
       execute({ query, sync = false }, { agent }) {
